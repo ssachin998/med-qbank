@@ -8,7 +8,7 @@ import 'package:sqflite/sqflite.dart';
 /// phases; keeping schema/migrations here makes upgrades explicit and testable.
 class AppDatabase {
   static const _name = 'med_qbank.db';
-  static const _version = 4;
+  static const _version = 5;
   Database? _database;
 
   Future<void> initialize() async {
@@ -145,9 +145,10 @@ class AppDatabase {
   }
 
   void _addSearchSchema(Batch batch) {
-    // FTS5 keeps question/explanation searches responsive with very large banks.
+    // FTS4 is available on a wider range of Android SQLite versions than FTS5,
+    // including older devices commonly used for offline study.
     batch.execute(
-        'CREATE VIRTUAL TABLE question_search USING fts5(question_id UNINDEXED, stem, explanation, reference_text)');
+        'CREATE VIRTUAL TABLE question_search USING fts4(question_id UNINDEXED, stem, explanation, reference_text)');
     batch.execute(
         '''CREATE TRIGGER questions_search_insert AFTER INSERT ON questions BEGIN
       INSERT INTO question_search(question_id, stem, explanation, reference_text)

@@ -13,6 +13,13 @@ import '../../features/importer/data/import_repository.dart';
 import '../../features/importer/data/import_service.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
+
+/// Initializes critical local storage before database-backed screens are shown.
+/// A bootstrap error is rendered in-app instead of leaving the Android launch
+/// surface visible indefinitely.
+final appStartupProvider = FutureProvider<void>(
+  (ref) => ref.watch(appDatabaseProvider).initialize(),
+);
 final questionRepositoryProvider = Provider<QuestionRepository>(
   (ref) => QuestionRepository(ref.watch(appDatabaseProvider)),
 );
