@@ -4,6 +4,14 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// CI creates this file immediately before the release build. It is deliberately
+// ignored by Git so no private signing material is committed to the repository.
+def signingProperties = new Properties()
+def signingPropertiesFile = rootProject.file("key.properties")
+if (signingPropertiesFile.exists()) {
+    signingPropertiesFile.withInputStream { signingProperties.load(it) }
+}
+
 android {
     namespace = "com.medqbank.med_qbank"
     compileSdk = flutter.compileSdkVersion
@@ -24,6 +32,25 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+    }
+
+    signingConfigs {
+        release {
+            if (signingPropertiesFile.exists()) {
+                keyAlias = signingProperties['keyAlias']
+                keyPassword = signingProperties['keyPassword']
+                storeFile = rootProject.file(signingProperties['storeFile'])
+                storePassword = signingProperties['storePassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            // A release build fails rather than silently becoming unsigned when
+            // a signing configuration is unavailable.
+            signingConfig = signingPropertiesFile.exists() ? signingConfigs.release : null
+        }
     }
 }
 

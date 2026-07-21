@@ -1,4 +1,4 @@
-name: Flutter quality and installable Android APK
+name: Flutter quality and installable Android APKs
 
 on:
   pull_request:
@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 jobs:
-  analyze-test-and-build-debug-apk:
+  analyze-test-and-build-apks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,27 +32,57 @@ jobs:
       - name: Run tests
         run: flutter test
 
-      # Flutter signs debug APKs with the Android debug keystore, allowing
-      # installation on Android devices without a private release keystore.
       - name: Build signed debug APK
         run: flutter build apk --debug
 
-      - name: Verify APK signature and Android package metadata
+      # This produces an installable release APK for CI/testing. Replace this
+      # generated keystore with protected production signing secrets before
+      # publishing to an app store, otherwise updates will not share a key.
+      - name: Create CI release signing key
         shell: bash
         run: |
           set -euo pipefail
-          APK=build/app/outputs/flutter-apk/app-debug.apk
-          test -s "$APK"
+          keytool -genkeypair -v \
+            -keystore android/app/ci-release.jks \
+            -storepass ci-release-password \
+            -keypass ci-release-password \
+            -alias ci-release \
+            -keyalg RSA -keysize 2048 -validity 3650 \
+            -dname "CN=MedQBank CI, OU=Development, O=MedQBank, L=Local, ST=Local, C=US"
+          cat > android/key.properties <<'EOF'
+          storePassword=ci-release-password
+          keyPassword=ci-release-password
+          keyAlias=ci-release
+          storeFile=app/ci-release.jks
+          EOF
+
+      - name: Build signed release APK
+        run: flutter build apk --release
+
+      - name: Verify debug and release APK signatures
+        shell: bash
+        run: |
+          set -euo pipefail
           APKSIGNER="$(find "${ANDROID_HOME}/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
-          test -x "$APKSIGNER"
-          "$APKSIGNER" verify --verbose --print-certs "$APK"
           AAPT="$(find "${ANDROID_HOME}/build-tools" -type f -name aapt | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
           test -x "$AAPT"
-          "$AAPT" dump badging "$APK"
+          for APK in build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/app-release.apk; do
+            test -s "$APK"
+            "$APKSIGNER" verify --verbose --print-certs "$APK"
+            "$AAPT" dump badging "$APK"
+          done
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-installable
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+
+      - name: Upload signed release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-signed-ci
+          path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error

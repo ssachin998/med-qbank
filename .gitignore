@@ -8,6 +8,8 @@ coverage/
 .vscode/
 android/.gradle/
 android/local.properties
+android/key.properties
+android/app/ci-release.jks
 .flutter-plugins
 .flutter-plugins-dependencies
 android/app/src/main/java/io/flutter/plugins/
