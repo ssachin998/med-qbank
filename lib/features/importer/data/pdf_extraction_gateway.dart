@@ -14,7 +14,8 @@ class NativeOcrGateway implements OcrGateway {
   @override
   Future<String> recognizePdf(String path) async {
     try {
-      return await _channel.invokeMethod<String>('ocrPdf', {'path': path}) ?? '';
+      return await _channel.invokeMethod<String>('ocrPdf', {'path': path}) ??
+          '';
     } on MissingPluginException {
       throw const OcrUnavailableException();
     }
@@ -35,16 +36,21 @@ class PdfExtractionGateway {
     try {
       final text = PdfTextExtractor(document).extractText();
       // A real text layer normally has far more than just page headers.
-      if (_meaningfulCharacters(text) >= 80) return PdfTextPayload(text: text, usedOcr: false);
+      if (_meaningfulCharacters(text) >= 80) {
+        return PdfTextPayload(text: text, usedOcr: false);
+      }
     } finally {
       document.dispose();
     }
     final ocrText = await _ocr.recognizePdf(path);
-    if (_meaningfulCharacters(ocrText) < 20) throw const FormatException('No readable text was found in this PDF.');
+    if (_meaningfulCharacters(ocrText) < 20) {
+      throw const FormatException('No readable text was found in this PDF.');
+    }
     return PdfTextPayload(text: ocrText, usedOcr: true);
   }
 
-  int _meaningfulCharacters(String value) => value.replaceAll(RegExp(r'\s'), '').length;
+  int _meaningfulCharacters(String value) =>
+      value.replaceAll(RegExp(r'\s'), '').length;
 }
 
 class PdfTextPayload {

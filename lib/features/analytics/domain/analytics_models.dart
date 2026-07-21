@@ -1,5 +1,11 @@
 class StudyAnalytics {
-  const StudyAnalytics({required this.solved, required this.correct, required this.totalSeconds, required this.averageScore, required this.subjects, required this.dailyActivity});
+  const StudyAnalytics(
+      {required this.solved,
+      required this.correct,
+      required this.totalSeconds,
+      required this.averageScore,
+      required this.subjects,
+      required this.dailyActivity});
   final int solved;
   final int correct;
   final int totalSeconds;
@@ -10,7 +16,8 @@ class StudyAnalytics {
 }
 
 class AccuracyBreakdown {
-  const AccuracyBreakdown({required this.name, required this.attempted, required this.correct});
+  const AccuracyBreakdown(
+      {required this.name, required this.attempted, required this.correct});
   final String name;
   final int attempted;
   final int correct;

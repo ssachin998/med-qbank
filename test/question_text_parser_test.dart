@@ -27,7 +27,8 @@ Reference: My notes
     test('keeps incomplete drafts only when theory review is enabled', () {
       const source = '1. A statement without options';
       expect(QuestionTextParser().parse(source, includeTheory: false), isEmpty);
-      expect(QuestionTextParser().parse(source, includeTheory: true), hasLength(1));
+      expect(QuestionTextParser().parse(source, includeTheory: true),
+          hasLength(1));
     });
   });
 }

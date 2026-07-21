@@ -21,29 +21,44 @@ final appRouter = GoRouter(
       builder: (context, state, child) => AppShell(child: child),
       routes: [
         GoRoute(path: '/home', builder: (_, __) => const HomeScreen()),
-        GoRoute(path: '/subjects', builder: (_, __) => const SubjectsScreen(), routes: [
-          GoRoute(path: ':subjectId', builder: (_, state) => ModulesScreen(subjectId: state.pathParameters['subjectId']!)),
-          GoRoute(path: ':subjectId/modules/:moduleId', builder: (_, state) => TopicsScreen(moduleId: state.pathParameters['moduleId']!)),
-        ]),
+        GoRoute(
+            path: '/subjects',
+            builder: (_, __) => const SubjectsScreen(),
+            routes: [
+              GoRoute(
+                  path: ':subjectId',
+                  builder: (_, state) => ModulesScreen(
+                      subjectId: state.pathParameters['subjectId']!)),
+              GoRoute(
+                  path: ':subjectId/modules/:moduleId',
+                  builder: (_, state) => TopicsScreen(
+                      moduleId: state.pathParameters['moduleId']!)),
+            ]),
         GoRoute(path: '/revision', builder: (_, __) => const RevisionScreen()),
-        GoRoute(path: '/analytics', builder: (_, __) => const AnalyticsScreen()),
+        GoRoute(
+            path: '/analytics', builder: (_, __) => const AnalyticsScreen()),
         GoRoute(path: '/profile', builder: (_, __) => const ProfileScreen()),
       ],
     ),
-    GoRoute(path: '/admin/import', builder: (_, __) => const AdminImportScreen()),
+    GoRoute(
+        path: '/admin/import', builder: (_, __) => const AdminImportScreen()),
     GoRoute(path: '/bookmarks', builder: (_, __) => const BookmarksScreen()),
     GoRoute(path: '/search', builder: (_, __) => const SearchScreen()),
     GoRoute(
       path: '/session/:mode/:topicId',
       builder: (_, state) => QuestionSessionScreen(
         topicId: state.pathParameters['topicId']!,
-        mode: state.pathParameters['mode'] == 'test' ? SessionMode.test : SessionMode.practice,
+        mode: state.pathParameters['mode'] == 'test'
+            ? SessionMode.test
+            : SessionMode.practice,
       ),
     ),
     GoRoute(
       path: '/results',
-      builder: (_, state) => ResultsScreen(result: state.extra! as SessionResult),
+      builder: (_, state) =>
+          ResultsScreen(result: state.extra! as SessionResult),
     ),
   ],
-  errorBuilder: (_, __) => const Scaffold(body: Center(child: Text('This page is unavailable.'))),
+  errorBuilder: (_, __) =>
+      const Scaffold(body: Center(child: Text('This page is unavailable.'))),
 );

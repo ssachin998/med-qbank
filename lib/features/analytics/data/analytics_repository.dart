@@ -29,14 +29,31 @@ class AnalyticsRepository {
       FROM attempts WHERE attempted_at >= ? AND is_correct IS NOT NULL
       GROUP BY day
     ''', [since.millisecondsSinceEpoch]);
-    final counts = {for (final row in activityRows) row['day']! as String: row['count']! as int};
-    final daily = List.generate(28, (i) { final day = DateTime(since.year, since.month, since.day).add(Duration(days: i)); final key = '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}'; return DailyActivity(day: day, questions: counts[key] ?? 0); });
+    final counts = {
+      for (final row in activityRows)
+        row['day']! as String: row['count']! as int
+    };
+    final daily = List.generate(28, (i) {
+      final day =
+          DateTime(since.year, since.month, since.day).add(Duration(days: i));
+      final key =
+          '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+      return DailyActivity(day: day, questions: counts[key] ?? 0);
+    });
     final solved = totals['solved']! as int;
     final correct = totals['correct']! as int;
     return StudyAnalytics(
-      solved: solved, correct: correct, totalSeconds: totals['seconds']! as int,
+      solved: solved,
+      correct: correct,
+      totalSeconds: totals['seconds']! as int,
       averageScore: solved == 0 ? 0 : correct * 100 / solved,
-      subjects: subjects.map((row) => AccuracyBreakdown(name: row['name']! as String, attempted: row['attempted']! as int, correct: row['correct']! as int)).toList(growable: false), dailyActivity: daily,
+      subjects: subjects
+          .map((row) => AccuracyBreakdown(
+              name: row['name']! as String,
+              attempted: row['attempted']! as int,
+              correct: row['correct']! as int))
+          .toList(growable: false),
+      dailyActivity: daily,
     );
   }
 }

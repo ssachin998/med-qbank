@@ -8,5 +8,6 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final container = ProviderContainer();
   await container.read(appDatabaseProvider).initialize();
-  runApp(UncontrolledProviderScope(container: container, child: const MedQBankApp()));
+  runApp(UncontrolledProviderScope(
+      container: container, child: const MedQBankApp()));
 }

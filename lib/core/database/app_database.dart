@@ -25,7 +25,9 @@ class AppDatabase {
 
   Database get db {
     final database = _database;
-    if (database == null) throw StateError('AppDatabase has not been initialized.');
+    if (database == null) {
+      throw StateError('AppDatabase has not been initialized.');
+    }
     return database;
   }
 
@@ -37,7 +39,13 @@ class AppDatabase {
   /// Removes learning progress but preserves the owner's imported content.
   Future<void> resetProgress() async {
     await db.transaction((txn) async {
-      for (final table in ['attempts', 'bookmarks', 'question_flags', 'revision_items', 'test_sessions']) {
+      for (final table in [
+        'attempts',
+        'bookmarks',
+        'question_flags',
+        'revision_items',
+        'test_sessions'
+      ]) {
         await txn.delete(table);
       }
     });
@@ -138,17 +146,21 @@ class AppDatabase {
 
   void _addSearchSchema(Batch batch) {
     // FTS5 keeps question/explanation searches responsive with very large banks.
-    batch.execute('CREATE VIRTUAL TABLE question_search USING fts5(question_id UNINDEXED, stem, explanation, reference_text)');
-    batch.execute('''CREATE TRIGGER questions_search_insert AFTER INSERT ON questions BEGIN
+    batch.execute(
+        'CREATE VIRTUAL TABLE question_search USING fts5(question_id UNINDEXED, stem, explanation, reference_text)');
+    batch.execute(
+        '''CREATE TRIGGER questions_search_insert AFTER INSERT ON questions BEGIN
       INSERT INTO question_search(question_id, stem, explanation, reference_text)
       VALUES (new.id, new.stem, COALESCE(new.explanation, ''), COALESCE(new.reference_text, ''));
     END''');
-    batch.execute('''CREATE TRIGGER questions_search_update AFTER UPDATE OF stem, explanation, reference_text ON questions BEGIN
+    batch.execute(
+        '''CREATE TRIGGER questions_search_update AFTER UPDATE OF stem, explanation, reference_text ON questions BEGIN
       DELETE FROM question_search WHERE question_id = old.id;
       INSERT INTO question_search(question_id, stem, explanation, reference_text)
       VALUES (new.id, new.stem, COALESCE(new.explanation, ''), COALESCE(new.reference_text, ''));
     END''');
-    batch.execute('''CREATE TRIGGER questions_search_delete AFTER DELETE ON questions BEGIN
+    batch.execute(
+        '''CREATE TRIGGER questions_search_delete AFTER DELETE ON questions BEGIN
       DELETE FROM question_search WHERE question_id = old.id;
     END''');
   }
@@ -166,8 +178,10 @@ class AppDatabase {
       confidence REAL NOT NULL DEFAULT 0, include_in_import INTEGER NOT NULL DEFAULT 1,
       UNIQUE(job_id, ordinal)
     )''');
-    batch.execute('CREATE INDEX idx_import_drafts_job ON import_drafts(job_id, ordinal)');
-    batch.execute('CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
+    batch.execute(
+        'CREATE INDEX idx_import_drafts_job ON import_drafts(job_id, ordinal)');
+    batch.execute(
+        'CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
   }
 
   Future<void> _migrate(Database db, int from, int to) async {
@@ -176,7 +190,8 @@ class AppDatabase {
     if (from < 2) {
       final batch = db.batch();
       _addSearchSchema(batch);
-      batch.execute('''INSERT INTO question_search(question_id, stem, explanation, reference_text)
+      batch.execute(
+          '''INSERT INTO question_search(question_id, stem, explanation, reference_text)
         SELECT id, stem, COALESCE(explanation, ''), COALESCE(reference_text, '') FROM questions''');
       await batch.commit(noResult: true);
     }
@@ -187,8 +202,10 @@ class AppDatabase {
     }
     if (from < 4) {
       final batch = db.batch();
-      batch.execute('CREATE INDEX idx_questions_source_document ON questions(source_document_id)');
-      batch.execute('CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
+      batch.execute(
+          'CREATE INDEX idx_questions_source_document ON questions(source_document_id)');
+      batch.execute(
+          'CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
       await batch.commit(noResult: true);
     }
   }

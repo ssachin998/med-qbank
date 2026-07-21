@@ -1,32 +1,154 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-
 import '../../../shared/models/catalog.dart';
 import '../../../shared/widgets/ui_components.dart';
 
 class SubjectsScreen extends StatelessWidget {
   const SubjectsScreen({super.key});
   @override
-  Widget build(BuildContext context) => ListView(padding: const EdgeInsets.fromLTRB(20, 12, 20, 28), children: [
-    Text('Subjects', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 6), const Text('Choose a subject to continue your practice.'), const SizedBox(height: 20),
-    ...sampleSubjects.map((s) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _SubjectCard(subject: s))),
-  ]);
-}
-class _SubjectCard extends StatelessWidget { const _SubjectCard({required this.subject}); final SubjectSummary subject;
- @override Widget build(BuildContext context) => Card(child: InkWell(borderRadius: BorderRadius.circular(20), onTap: () => context.go('/subjects/${subject.id}'), child: Padding(padding: const EdgeInsets.all(16), child: Row(children: [Container(width: 50, height: 50, decoration: BoxDecoration(color: subject.color.withOpacity(.14), borderRadius: BorderRadius.circular(15)), child: Icon(Icons.menu_book_rounded, color: subject.color)), const SizedBox(width: 14), Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Text(subject.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)), const SizedBox(height: 5), Text('${subject.questionCount} questions  ·  ${subject.accuracy}% accuracy', style: Theme.of(context).textTheme.bodySmall), const SizedBox(height: 9), ProgressLine(value: subject.completion / 100, color: subject.color)])), const SizedBox(width: 12), Text('${subject.completion}%', style: TextStyle(fontWeight: FontWeight.w800, color: subject.color))])))); }
-
-class ModulesScreen extends StatelessWidget { const ModulesScreen({required this.subjectId, super.key}); final String subjectId;
- @override Widget build(BuildContext context) { final subject = sampleSubjects.firstWhere((s) => s.id == subjectId, orElse: () => sampleSubjects.first); final modules = subject.id == 'microbiology' ? microbiologyModules : const <CatalogItem>[];
- return ListView(padding: const EdgeInsets.fromLTRB(20,12,20,28), children: [IconButton(onPressed: () => context.go('/subjects'), icon: const Icon(Icons.arrow_back_rounded), alignment: Alignment.centerLeft), Text(subject.name, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 6), Text('${modules.length} modules available', style: Theme.of(context).textTheme.bodyMedium), const SizedBox(height: 20), if (modules.isEmpty) const _EmptyCatalog(message: 'No modules have been imported for this subject yet.') else ...modules.map((m) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _ModuleCard(item: m, onTap: () => context.go('/subjects/$subjectId/modules/${m.name == 'Blood & lymphoreticular' ? 'blood' : 'coming-soon'}')))]); }
-}
-class _ModuleCard extends StatelessWidget { const _ModuleCard({required this.item, required this.onTap}); final CatalogItem item; final VoidCallback onTap;
- @override Widget build(BuildContext context) { final percent = item.questions == 0 ? 0 : item.completed / item.questions; return Card(child: InkWell(onTap: onTap, borderRadius: BorderRadius.circular(20), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Expanded(child: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), const Icon(Icons.chevron_right_rounded)]), const SizedBox(height: 8), Text('${item.questions} questions  ·  ${item.accuracy}% accuracy', style: Theme.of(context).textTheme.bodySmall), const SizedBox(height: 12), ProgressLine(value: percent, color: Theme.of(context).colorScheme.primary), const SizedBox(height: 7), Text('${item.completed}/${item.questions} completed', style: Theme.of(context).textTheme.bodySmall)])))); }
+  Widget build(BuildContext context) =>
+      ListView(padding: const EdgeInsets.all(20), children: [
+        Text('Subjects',
+            style: Theme.of(context)
+                .textTheme
+                .headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 16),
+        for (final subject in sampleSubjects) _SubjectCard(subject: subject)
+      ]);
 }
 
-class TopicsScreen extends StatelessWidget { const TopicsScreen({required this.moduleId, super.key}); final String moduleId;
- @override Widget build(BuildContext context) { final topics = moduleId == 'blood' ? bloodTopics : const <CatalogItem>[]; return ListView(padding: const EdgeInsets.fromLTRB(20,12,20,28), children: [IconButton(onPressed: () => context.pop(), icon: const Icon(Icons.arrow_back_rounded), alignment: Alignment.centerLeft), Text(moduleId == 'blood' ? 'Blood & lymphoreticular' : 'Module', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)), const SizedBox(height: 6), const Text('Select a topic and study mode.'), const SizedBox(height: 20), if(topics.isEmpty) const _EmptyCatalog(message: 'Topics will appear here after PDF import.') else ...topics.map((t) => Padding(padding: const EdgeInsets.only(bottom: 12), child: _TopicCard(item: t)))]); }
+class _SubjectCard extends StatelessWidget {
+  const _SubjectCard({required this.subject});
+  final SubjectSummary subject;
+  @override
+  Widget build(BuildContext context) => Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+          onTap: () => context.go('/subjects/${subject.id}'),
+          leading: CircleAvatar(
+              backgroundColor: subject.color.withOpacity(.15),
+              foregroundColor: subject.color,
+              child: const Icon(Icons.menu_book_rounded)),
+          title: Text(subject.name,
+              style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: ProgressLine(
+                  value: subject.completion / 100, color: subject.color)),
+          trailing: Text('${subject.completion}%')));
 }
-class _TopicCard extends StatelessWidget { const _TopicCard({required this.item}); final CatalogItem item;
- @override Widget build(BuildContext context) => Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [Row(children: [Expanded(child: Text(item.name, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16))), if(item.completed == item.questions && item.questions > 0) const Icon(Icons.verified_rounded, color: Color(0xFF358A77))]), const SizedBox(height: 7), Wrap(spacing: 12, children: [Text('${item.questions} questions'), Text('${item.minutes} min'), Text('${item.accuracy}% accuracy'), if(item.bookmarks > 0) Text('${item.bookmarks} bookmarks')]), const SizedBox(height: 14), Row(children: [Expanded(child: FilledButton.icon(onPressed: () => context.push('/session/practice/blood'), icon: const Icon(Icons.play_arrow_rounded), label: const Text('Practice'))), const SizedBox(width: 10), Expanded(child: OutlinedButton.icon(onPressed: () => context.push('/session/test/blood'), icon: const Icon(Icons.timer_outlined), label: const Text('Test')))])])));
+
+class ModulesScreen extends StatelessWidget {
+  const ModulesScreen({required this.subjectId, super.key});
+  final String subjectId;
+  @override
+  Widget build(BuildContext context) {
+    final subject = sampleSubjects.firstWhere((item) => item.id == subjectId,
+        orElse: () => sampleSubjects.first);
+    final modules = subject.id == 'microbiology'
+        ? microbiologyModules
+        : const <CatalogItem>[];
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Text(subject.name,
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 16),
+      if (modules.isEmpty)
+        const _EmptyCatalog(
+            message: 'No modules have been imported for this subject yet.')
+      else
+        for (final module in modules)
+          _ModuleCard(
+              item: module,
+              onTap: () => context.go(
+                  '/subjects/$subjectId/modules/${module.name == 'Blood & lymphoreticular' ? 'blood' : 'coming-soon'}'))
+    ]);
+  }
 }
-class _EmptyCatalog extends StatelessWidget { const _EmptyCatalog({required this.message}); final String message; @override Widget build(BuildContext context) => Padding(padding: const EdgeInsets.only(top: 80), child: Center(child: Column(children: [Icon(Icons.cloud_upload_outlined, size: 46, color: Theme.of(context).colorScheme.outline), const SizedBox(height: 12), Text(message, textAlign: TextAlign.center)]))); }
+
+class _ModuleCard extends StatelessWidget {
+  const _ModuleCard({required this.item, required this.onTap});
+  final CatalogItem item;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) {
+    final value = item.questions == 0 ? 0.0 : item.completed / item.questions;
+    return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        child: ListTile(
+            onTap: onTap,
+            title: Text(item.name,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            subtitle: Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: ProgressLine(
+                    value: value,
+                    color: Theme.of(context).colorScheme.primary)),
+            trailing: Text('${item.questions}')));
+  }
+}
+
+class TopicsScreen extends StatelessWidget {
+  const TopicsScreen({required this.moduleId, super.key});
+  final String moduleId;
+  @override
+  Widget build(BuildContext context) {
+    final topics = moduleId == 'blood' ? bloodTopics : const <CatalogItem>[];
+    return ListView(padding: const EdgeInsets.all(20), children: [
+      Text(moduleId == 'blood' ? 'Blood & lymphoreticular' : 'Module',
+          style: Theme.of(context)
+              .textTheme
+              .headlineSmall
+              ?.copyWith(fontWeight: FontWeight.w800)),
+      const SizedBox(height: 16),
+      if (topics.isEmpty)
+        const _EmptyCatalog(
+            message: 'Topics will appear here after PDF import.')
+      else
+        for (final topic in topics) _TopicCard(item: topic)
+    ]);
+  }
+}
+
+class _TopicCard extends StatelessWidget {
+  const _TopicCard({required this.item});
+  final CatalogItem item;
+  @override
+  Widget build(BuildContext context) => Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+          padding: const EdgeInsets.all(16),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(item.name,
+                style: const TextStyle(fontWeight: FontWeight.w800)),
+            const SizedBox(height: 6),
+            Text(
+                '${item.questions} questions · ${item.minutes} min · ${item.accuracy}% accuracy'),
+            const SizedBox(height: 12),
+            Row(children: [
+              Expanded(
+                  child: FilledButton(
+                      onPressed: () => context.push('/session/practice/blood'),
+                      child: const Text('Practice'))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: OutlinedButton(
+                      onPressed: () => context.push('/session/test/blood'),
+                      child: const Text('Test')))
+            ])
+          ])));
+}
+
+class _EmptyCatalog extends StatelessWidget {
+  const _EmptyCatalog({required this.message});
+  final String message;
+  @override
+  Widget build(BuildContext context) => Center(
+      child: Padding(
+          padding: const EdgeInsets.only(top: 60),
+          child: Text(message, textAlign: TextAlign.center)));
+}

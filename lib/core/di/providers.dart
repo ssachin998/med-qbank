@@ -39,7 +39,8 @@ final importRepositoryProvider = Provider<ImportRepository>(
   (ref) => ImportRepository(ref.watch(appDatabaseProvider)),
 );
 
-final settingsProvider = StateProvider<AppSettings>((ref) => const AppSettings());
+final settingsProvider =
+    StateProvider<AppSettings>((ref) => const AppSettings());
 
 class AppSettings {
   const AppSettings({this.themeMode = ThemeMode.system});

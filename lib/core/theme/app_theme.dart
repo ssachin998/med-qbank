@@ -7,7 +7,8 @@ class AppTheme {
   static ThemeData get dark => _build(Brightness.dark);
 
   static ThemeData _build(Brightness brightness) {
-    final scheme = ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
+    final scheme =
+        ColorScheme.fromSeed(seedColor: _seed, brightness: brightness);
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
@@ -20,7 +21,7 @@ class AppTheme {
         elevation: 0,
         centerTitle: false,
       ),
-      cardTheme: CardThemeData(
+      cardTheme: CardTheme(
         color: scheme.surface,
         elevation: 0,
         margin: EdgeInsets.zero,
