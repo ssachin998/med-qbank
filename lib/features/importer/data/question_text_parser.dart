@@ -14,9 +14,6 @@ class QuestionTextParser {
       RegExp(r'^\s*(\d{1,6})\s*(?:[:.)\-])\s*(.*)$');
   static final _option = RegExp(r'^\s*\(?([a-z])\)?\s*(?:[.)]|:|\-)\s*(.*)$',
       caseSensitive: false);
-  static final _answerRow = RegExp(
-      r'^\s*(?:question\s*)?(\d{1,6})\s*(?:[.)\-:]|\s)+\s*\(?([a-z])\)?\b',
-      caseSensitive: false);
   static final _solutionHeader = RegExp(
       r'^\s*(?:solution|explanation|detailed\s*explanation)\s*(?:to|for)?\s*question\s*(\d{1,6})\s*[:.)\-]?\s*(.*)$',
       caseSensitive: false);
@@ -148,8 +145,11 @@ class QuestionTextParser {
         continue;
       }
       if (phase == _Phase.answers) {
-        final answer = _answerRow.firstMatch(line);
-        if (answer != null) {
+        // Reading-order extraction may compress `1 d 2 c` into `1d2c`.
+        // Map every number/option pair rather than only the first table cell.
+        for (final answer
+            in RegExp(r'(\d{1,6})\s*([a-e])', caseSensitive: false)
+                .allMatches(line)) {
           result.answers[_questionKey(blockId, int.parse(answer.group(1)!))] =
               answer.group(2)!.toUpperCase();
         }
@@ -187,7 +187,37 @@ class QuestionTextParser {
   String _questionKey(int blockId, int questionNumber) =>
       '$blockId:$questionNumber';
 
-  List<String> _normalise(String text) => text
+  /// Repairs compact reading-order text such as `Question1:` and `AnswerKey`.
+  /// This is used only if a PDF backend has collapsed visual line boundaries.
+  String _restoreStructuralTokens(String text) {
+    var value = text;
+    value = value.replaceAllMapped(
+      RegExp(r'solution\s*to\s*question\s*(\d{1,6})\s*:', caseSensitive: false),
+      (match) => '\n@@solution@@${match.group(1)}:\n',
+    );
+    value = value.replaceAllMapped(
+      RegExp(r'question\s*(\d{1,6})\s*:', caseSensitive: false),
+      (match) => '\nQuestion ${match.group(1)}:\n',
+    );
+    // Fallback reading-order extraction can collapse `a)b)c)d)` into one run.
+    value = value.replaceAllMapped(
+      RegExp(r'([a-e])\)', caseSensitive: false),
+      (match) => '\n${match.group(1)}) ',
+    );
+    value = value.replaceAll(
+        RegExp(r'answer\s*key', caseSensitive: false), '\nAnswer Key\n');
+    // Restrict this repair to the title-case section heading so ordinary
+    // explanation prose is never split into a fake section.
+    value = value.replaceAll(
+        RegExp(r'Detailed\s*Explanations?'), '\nDetailed Explanations\n');
+    value = value.replaceAllMapped(
+      RegExp(r'@@solution@@(\d{1,6}):', caseSensitive: false),
+      (match) => 'Solution to Question ${match.group(1)}:',
+    );
+    return value;
+  }
+
+  List<String> _normalise(String text) => _restoreStructuralTokens(text)
       .replaceAll(RegExp('[\u200B-\u200D\uFEFF]'), '')
       .replaceAll('\r', '')
       .split('\n')

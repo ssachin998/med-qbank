@@ -1,10 +1,22 @@
 import 'dart:convert';
+import 'dart:developer' as developer;
 
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/database/app_database.dart';
 import '../domain/import_models.dart';
+
+class ImportDatabaseException implements Exception {
+  const ImportDatabaseException(
+      {required this.operation, required this.sql, required this.cause});
+  final String operation;
+  final String sql;
+  final Object cause;
+  @override
+  String toString() =>
+      'SQLite import failure during $operation. SQL: $sql. Database error: $cause';
+}
 
 class ImportRepository {
   ImportRepository(this._database);
@@ -36,8 +48,17 @@ class ImportRepository {
     for (final draft in extraction.drafts) {
       batch.insert('import_drafts', _draftRow(draft, jobId));
     }
-    await batch.commit(noResult: true);
-    return jobId;
+    try {
+      await batch.commit(noResult: true);
+      return jobId;
+    } catch (error, stackTrace) {
+      const sql =
+          'INSERT INTO import_drafts (id, job_id, ordinal, module_name, topic_name, stem, options_json, correct_key, explanation, reference_text, confidence, include_in_import) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)';
+      developer.log('Import staging failed. SQL: $sql',
+          name: 'MedQBank.Import', error: error, stackTrace: stackTrace);
+      throw ImportDatabaseException(
+          operation: 'stage import drafts', sql: sql, cause: error);
+    }
   }
 
   Future<List<QuestionImportDraft>> drafts(String jobId) async {
@@ -83,8 +104,9 @@ class ImportRepository {
         include: (row['include_in_import']! as int) == 1);
   }
 
-  Future<int> commit(String jobId, {required String subjectName}) async =>
-      _database.db.transaction((txn) async {
+  Future<int> commit(String jobId, {required String subjectName}) async {
+    try {
+      return await _database.db.transaction((txn) async {
         final job = (await txn.query('import_jobs',
                 where: 'id = ?', whereArgs: [jobId], limit: 1))
             .first;
@@ -183,6 +205,16 @@ class ImportRepository {
             whereArgs: [documentId]);
         return imported;
       });
+    } catch (error, stackTrace) {
+      const sql =
+          'Transactional insert into subjects/modules/topics/questions/question_options';
+      developer.log('Import commit failed. SQL operation: $sql',
+          name: 'MedQBank.Import', error: error, stackTrace: stackTrace);
+      throw ImportDatabaseException(
+          operation: 'save imported questions', sql: sql, cause: error);
+    }
+  }
+
   Future<String> _findOrCreate(Transaction txn, String table, String column,
       String value, Map<String, Object?> row,
       {String? extraWhere, List<Object?> extraArgs = const []}) async {
