@@ -11,6 +11,7 @@ import '../../features/backup/data/progress_backup_service.dart';
 import '../../features/backup/data/progress_restore_service.dart';
 import '../../features/importer/data/import_repository.dart';
 import '../../features/importer/data/import_service.dart';
+import '../../features/subjects/data/catalog_repository.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 
@@ -44,6 +45,9 @@ final progressRestoreServiceProvider = Provider<ProgressRestoreService>(
 final importServiceProvider = Provider<ImportService>((ref) => ImportService());
 final importRepositoryProvider = Provider<ImportRepository>(
   (ref) => ImportRepository(ref.watch(appDatabaseProvider)),
+);
+final catalogRepositoryProvider = Provider<CatalogRepository>(
+  (ref) => CatalogRepository(ref.watch(appDatabaseProvider)),
 );
 
 final settingsProvider =

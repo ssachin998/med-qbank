@@ -34,7 +34,10 @@ class PdfExtractionGateway {
     final bytes = await File(path).readAsBytes();
     final document = PdfDocument(inputBytes: bytes);
     try {
-      final text = PdfTextExtractor(document).extractText();
+      // Layout extraction preserves line boundaries around question headers,
+      // options, answer keys, and solution blocks. The default reading-order
+      // mode can concatenate `Question` and its number on Android PDFs.
+      final text = PdfTextExtractor(document).extractText(layoutText: true);
       // A real text layer normally has far more than just page headers.
       if (_meaningfulCharacters(text) >= 80) {
         return PdfTextPayload(text: text, usedOcr: false);

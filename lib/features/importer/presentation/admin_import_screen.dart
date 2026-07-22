@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
+import '../../subjects/presentation/catalog_screens.dart';
 import '../data/pdf_extraction_gateway.dart';
 import '../domain/import_models.dart';
 
@@ -149,6 +151,8 @@ class _AdminImportScreenState extends ConsumerState<AdminImportScreen> {
         extraction = null;
         drafts = [];
       });
+      ref.invalidate(subjectsProvider);
+      if (mounted) context.go('/subjects');
     } catch (_) {
       _message('Could not save the imported questions.');
     } finally {
@@ -206,6 +210,20 @@ class _AdminImportScreenState extends ConsumerState<AdminImportScreen> {
                               labelText: 'Subject for this import')),
                       const SizedBox(height: 14),
                       _ImportSummary(total: drafts.length, valid: valid),
+                      ExpansionTile(
+                          tilePadding: EdgeInsets.zero,
+                          title: const Text('Parser diagnostics'),
+                          children: [
+                            for (final entry in extraction!.diagnostics)
+                              Padding(
+                                  padding: const EdgeInsets.only(bottom: 6),
+                                  child: Align(
+                                      alignment: Alignment.centerLeft,
+                                      child: Text(entry,
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .bodySmall)))
+                          ]),
                       const SizedBox(height: 12),
                       ...drafts.map((draft) => _DraftCard(
                           draft: draft,

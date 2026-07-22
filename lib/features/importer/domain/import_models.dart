@@ -67,10 +67,12 @@ class ImportExtraction {
       required this.filePath,
       required this.usedOcr,
       required this.drafts,
-      required this.rawText});
+      required this.rawText,
+      this.diagnostics = const []});
   final String fileName;
   final String filePath;
   final bool usedOcr;
   final List<QuestionImportDraft> drafts;
   final String rawText;
+  final List<String> diagnostics;
 }

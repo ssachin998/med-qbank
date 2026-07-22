@@ -3,7 +3,6 @@ name: Flutter quality and installable Android APKs
 on:
   pull_request:
   push:
-    branches: [main]
 
 jobs:
   analyze-test-and-build-apks:
