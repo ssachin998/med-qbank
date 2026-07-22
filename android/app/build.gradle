@@ -4,6 +4,11 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+dependencies {
+    // Bundled on-device Latin OCR; no PDF content is sent to a server.
+    implementation "com.google.mlkit:text-recognition:16.0.1"
+}
+
 // CI creates this file immediately before the release build. It is deliberately
 // ignored by Git so no private signing material is committed to the repository.
 def signingProperties = new Properties()
