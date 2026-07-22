@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
@@ -7,8 +8,6 @@ abstract class OcrGateway {
   Future<String> recognizePdf(String path);
 }
 
-/// Android host contract for scanned PDFs. The host implementation should render
-/// each page with PdfRenderer and feed images to an on-device OCR engine.
 class NativeOcrGateway implements OcrGateway {
   static const _channel = MethodChannel('com.medqbank/importer');
   @override
@@ -26,6 +25,8 @@ class OcrUnavailableException implements Exception {
   const OcrUnavailableException();
 }
 
+/// Selectable-PDF extraction with an Android-safe fallback. Some Android PDF
+/// fonts reject layout extraction even though their reading-order text is valid.
 class PdfExtractionGateway {
   PdfExtractionGateway({OcrGateway? ocr}) : _ocr = ocr ?? NativeOcrGateway();
   final OcrGateway _ocr;
@@ -33,17 +34,38 @@ class PdfExtractionGateway {
   Future<PdfTextPayload> extract(String path) async {
     final bytes = await File(path).readAsBytes();
     final document = PdfDocument(inputBytes: bytes);
+    String text = '';
     try {
-      // Layout extraction preserves line boundaries around question headers,
-      // options, answer keys, and solution blocks. The default reading-order
-      // mode can concatenate `Question` and its number on Android PDFs.
-      final text = PdfTextExtractor(document).extractText(layoutText: true);
-      // A real text layer normally has far more than just page headers.
-      if (_meaningfulCharacters(text) >= 80) {
-        return PdfTextPayload(text: text, usedOcr: false);
+      final extractor = PdfTextExtractor(document);
+      try {
+        text = extractor.extractText(layoutText: true);
+      } catch (error, stackTrace) {
+        debugPrint(
+            'PDF layout extraction failed; falling back to reading order: $error\n$stackTrace');
+      }
+      if (_meaningfulCharacters(text) < 80) {
+        try {
+          // TextLine exposes visual lines even when layoutText is unsupported
+          // by a device-specific PDF font implementation.
+          text =
+              extractor.extractTextLines().map((line) => line.text).join('\n');
+        } catch (error, stackTrace) {
+          debugPrint('PDF line extraction failed: $error\n$stackTrace');
+        }
+      }
+      if (_meaningfulCharacters(text) < 80) {
+        try {
+          text = extractor.extractText();
+        } catch (error, stackTrace) {
+          debugPrint(
+              'PDF reading-order extraction failed: $error\n$stackTrace');
+        }
       }
     } finally {
       document.dispose();
+    }
+    if (_meaningfulCharacters(text) >= 80) {
+      return PdfTextPayload(text: text, usedOcr: false);
     }
     final ocrText = await _ocr.recognizePdf(path);
     if (_meaningfulCharacters(ocrText) < 20) {

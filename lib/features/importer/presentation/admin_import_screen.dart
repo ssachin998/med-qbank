@@ -47,9 +47,10 @@ class _AdminImportScreenState extends ConsumerState<AdminImportScreen> {
           'This scanned PDF needs the Android OCR adapter. Add the native OCR implementation described in the README.');
     } on FormatException catch (error) {
       _message(error.message);
-    } catch (_) {
+    } catch (error, stackTrace) {
+      debugPrint('PDF import failed: $error\n$stackTrace');
       _message(
-          'The PDF could not be processed. Verify that it is a readable PDF.');
+          'PDF extraction failed (${error.runtimeType}). Please retry; the importer will use its fallback reader automatically.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
