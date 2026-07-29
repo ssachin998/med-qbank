@@ -19,6 +19,7 @@ dependencies:
   uuid: ^4.4.2
   file_picker: ^8.1.2
   syncfusion_flutter_pdf: ^26.2.9
+  archive: ^3.6.1
 
 dev_dependencies:
   flutter_test:

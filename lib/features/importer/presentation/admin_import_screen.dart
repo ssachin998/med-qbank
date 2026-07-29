@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../core/di/providers.dart';
 import '../../subjects/presentation/catalog_screens.dart';
+import '../data/import_repository.dart';
 import '../data/pdf_extraction_gateway.dart';
 import '../domain/import_models.dart';
 
@@ -47,9 +48,12 @@ class _AdminImportScreenState extends ConsumerState<AdminImportScreen> {
           'This scanned PDF needs the Android OCR adapter. Add the native OCR implementation described in the README.');
     } on FormatException catch (error) {
       _message(error.message);
-    } catch (_) {
+    } on ImportDatabaseException catch (error) {
+      _message(error.toString());
+    } catch (error, stackTrace) {
+      debugPrint('PDF import failed: $error\n$stackTrace');
       _message(
-          'The PDF could not be processed. Verify that it is a readable PDF.');
+          'PDF extraction failed (${error.runtimeType}). Please retry; the importer will use its fallback reader automatically.');
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -153,8 +157,11 @@ class _AdminImportScreenState extends ConsumerState<AdminImportScreen> {
       });
       ref.invalidate(subjectsProvider);
       if (mounted) context.go('/subjects');
-    } catch (_) {
-      _message('Could not save the imported questions.');
+    } on ImportDatabaseException catch (error) {
+      _message(error.toString());
+    } catch (error, stackTrace) {
+      debugPrint('Question save failed: $error\n$stackTrace');
+      _message('Could not save the imported questions: $error');
     } finally {
       if (mounted) setState(() => busy = false);
     }
