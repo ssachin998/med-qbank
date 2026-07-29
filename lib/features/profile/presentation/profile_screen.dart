@@ -70,10 +70,16 @@ class ProfileScreen extends ConsumerWidget {
           Card(
               child: Column(children: [
             ListTile(
-                leading: const Icon(Icons.cloud_upload_outlined),
+                leading: const Icon(Icons.folder_zip_rounded),
+                title: const Text('Import QBank JSON ZIP'),
+                subtitle: const Text(
+                    'Recommended: structured questions, images and tables'),
+                onTap: () => context.push('/admin/json-import')),
+            const Divider(height: 1),
+            ListTile(
+                leading: const Icon(Icons.picture_as_pdf_outlined),
                 title: const Text('Import PDF content'),
-                subtitle:
-                    const Text('Admin-only local PDF extraction and review'),
+                subtitle: const Text('Legacy extraction workflow'),
                 onTap: () => context.push('/admin/import')),
             const Divider(height: 1),
             ListTile(

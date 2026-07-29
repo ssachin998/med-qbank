@@ -12,6 +12,8 @@ import '../../features/backup/data/progress_restore_service.dart';
 import '../../features/importer/data/import_repository.dart';
 import '../../features/importer/data/import_service.dart';
 import '../../features/subjects/data/catalog_repository.dart';
+import '../../features/json_import/data/json_zip_import_repository.dart';
+import '../../features/json_import/data/json_zip_reader.dart';
 
 final appDatabaseProvider = Provider<AppDatabase>((ref) => AppDatabase());
 
@@ -48,6 +50,10 @@ final importRepositoryProvider = Provider<ImportRepository>(
 );
 final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => CatalogRepository(ref.watch(appDatabaseProvider)),
+);
+final jsonZipReaderProvider = Provider<JsonZipReader>((ref) => JsonZipReader());
+final jsonZipImportRepositoryProvider = Provider<JsonZipImportRepository>(
+  (ref) => JsonZipImportRepository(ref.watch(appDatabaseProvider)),
 );
 
 final settingsProvider =
