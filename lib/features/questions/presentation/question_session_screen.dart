@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,6 +84,12 @@ class QuestionSessionScreen extends ConsumerWidget {
                   Text(question.stem,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700, height: 1.35)),
+                  if (question.imagePath?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 16),
+                    _LocalImage(
+                        path: question.imagePath!,
+                        semanticLabel: 'Question image'),
+                  ],
                   const SizedBox(height: 24),
                   for (final option in question.options)
                     _OptionTile(
@@ -202,8 +210,51 @@ class _OptionTile extends StatelessWidget {
                       foregroundColor: Colors.white,
                       child: Text(option.key)),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(option.text))
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(option.text),
+                        if (option.imagePath?.isNotEmpty ?? false) ...[
+                          const SizedBox(height: 10),
+                          _LocalImage(
+                              path: option.imagePath!,
+                              semanticLabel: 'Option ${option.key} image'),
+                        ]
+                      ]))
                 ]))));
+  }
+}
+
+class _LocalImage extends StatelessWidget {
+  const _LocalImage({required this.path, required this.semanticLabel});
+  final String path;
+  final String semanticLabel;
+  @override
+  Widget build(BuildContext context) {
+    final optionImage = semanticLabel.startsWith('Option');
+    return Semantics(
+      image: true,
+      label: semanticLabel,
+      child: Container(
+        width: double.infinity,
+        constraints: BoxConstraints(maxHeight: optionImage ? 180 : 300),
+        decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: Image.file(File(path),
+            fit: BoxFit.contain,
+            errorBuilder: (_, __, ___) => Center(
+                child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text('Image file is unavailable.',
+                        style: TextStyle(
+                            color: Theme.of(context)
+                                .colorScheme
+                                .onErrorContainer))))),
+      ),
+    );
   }
 }
 
@@ -222,9 +273,189 @@ class _Explanation extends StatelessWidget {
               Text(selectedId == correct?.id ? 'Correct' : 'Review this one',
                   style: const TextStyle(fontWeight: FontWeight.w800)),
               Text('Correct answer: ${correct?.key ?? '—'}'),
-              if (question.explanation?.isNotEmpty ?? false)
-                Text(question.explanation!)
+              if (question.explanation?.isNotEmpty ?? false) ...[
+                const SizedBox(height: 12),
+                _RichExplanation(text: question.explanation!),
+              ],
+              for (final imagePath in question.solutionImagePaths) ...[
+                const SizedBox(height: 12),
+                _LocalImage(
+                    path: imagePath, semanticLabel: 'Explanation image'),
+              ],
+              for (final table in question.tables) ...[
+                const SizedBox(height: 14),
+                _MarkdownTable(markdown: table.markdown),
+              ]
             ])));
+  }
+}
+
+class _RichExplanation extends StatelessWidget {
+  const _RichExplanation({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final base =
+        Theme.of(context).textTheme.bodyLarge?.copyWith(height: 1.55) ??
+            const TextStyle(fontSize: 16, height: 1.55);
+    final lines = text.replaceAll('\r', '').split('\n');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final line in lines) ...[
+          if (line.trim().isEmpty)
+            const SizedBox(height: 12)
+          else if (_isBullet(line))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 9, right: 10),
+                  child: Icon(Icons.circle,
+                      size: 8, color: Theme.of(context).colorScheme.primary),
+                ),
+                Expanded(
+                    child: RichText(
+                        text: TextSpan(
+                            style: base,
+                            children: _spans(_withoutBullet(line), base)))),
+              ]),
+            )
+          else
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: RichText(
+                  text: TextSpan(
+                      style: base, children: _spans(line.trim(), base))),
+            ),
+        ]
+      ],
+    );
+  }
+
+  bool _isBullet(String value) =>
+      RegExp(r'^\s*(?:[•●▪◦]|[-*])\s+').hasMatch(value);
+  String _withoutBullet(String value) =>
+      value.replaceFirst(RegExp(r'^\s*(?:[•●▪◦]|[-*])\s+'), '');
+
+  List<InlineSpan> _spans(String value, TextStyle base) {
+    // Supports imported Markdown emphasis and improves medical definition lists
+    // such as `Unconscious - ...` without altering the stored source text.
+    final label =
+        RegExp(r'^([A-Za-z][A-Za-z ]{1,36})\s*[-:]\s+').firstMatch(value);
+    final spans = <InlineSpan>[];
+    if (label != null) {
+      spans.add(TextSpan(
+          text: '${label.group(1)!.trim()} ',
+          style: base.copyWith(fontWeight: FontWeight.w800)));
+      spans.addAll(_markdown(value.substring(label.end), base));
+      return spans;
+    }
+    return _markdown(value, base);
+  }
+
+  List<InlineSpan> _markdown(String value, TextStyle base) {
+    final spans = <InlineSpan>[];
+    final matches = RegExp(r'(\*\*.+?\*\*|__.+?__)').allMatches(value);
+    var cursor = 0;
+    for (final match in matches) {
+      if (match.start > cursor) {
+        spans.add(TextSpan(text: value.substring(cursor, match.start)));
+      }
+      final token = match.group(0)!;
+      spans.add(TextSpan(
+          text: token.substring(2, token.length - 2),
+          style: base.copyWith(fontWeight: FontWeight.w800)));
+      cursor = match.end;
+    }
+    if (cursor < value.length) {
+      spans.add(TextSpan(text: value.substring(cursor)));
+    }
+    return spans;
+  }
+}
+
+class _MarkdownTable extends StatelessWidget {
+  const _MarkdownTable({required this.markdown});
+  final String markdown;
+  @override
+  Widget build(BuildContext context) {
+    final rows = markdown
+        .split('\n')
+        .map((line) => line.trim())
+        .where((line) =>
+            line.isNotEmpty && !RegExp(r'^\|?\s*[:-]+').hasMatch(line))
+        .map((line) => line
+            .replaceAll(RegExp(r'^\||\|$'), '')
+            .split('|')
+            .map((cell) => cell.trim())
+            .toList())
+        .toList();
+    if (rows.isEmpty) return const SizedBox.shrink();
+    final columns =
+        rows.fold(0, (max, row) => row.length > max ? row.length : max);
+    for (final row in rows) {
+      while (row.length < columns) {
+        row.add('');
+      }
+    }
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 4),
+              child: Text('Table · swipe sideways to view all columns',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
+            ),
+            SizedBox(
+              width: constraints.maxWidth,
+              child: Scrollbar(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                  child: Table(
+                    border: TableBorder.all(
+                        color: Theme.of(context).colorScheme.outlineVariant),
+                    defaultColumnWidth: const IntrinsicColumnWidth(),
+                    children: [
+                      for (var rowIndex = 0; rowIndex < rows.length; rowIndex++)
+                        TableRow(
+                          decoration: rowIndex == 0
+                              ? BoxDecoration(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .surfaceContainerHighest)
+                              : null,
+                          children: [
+                            for (final cell in rows[rowIndex])
+                              SizedBox(
+                                width: 160,
+                                child: Padding(
+                                  padding: const EdgeInsets.all(10),
+                                  child: Text(cell,
+                                      softWrap: true,
+                                      style: TextStyle(
+                                          fontWeight: rowIndex == 0
+                                              ? FontWeight.w700
+                                              : FontWeight.normal)),
+                                ),
+                              )
+                          ],
+                        )
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
