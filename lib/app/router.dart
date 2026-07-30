@@ -6,6 +6,7 @@ import '../features/bookmarks/presentation/bookmarks_screen.dart';
 import '../features/search/presentation/search_screen.dart';
 import '../features/home/presentation/home_screen.dart';
 import '../features/importer/presentation/admin_import_screen.dart';
+import '../features/json_import/presentation/json_zip_import_screen.dart';
 import '../features/profile/presentation/profile_screen.dart';
 import '../features/questions/presentation/question_session_controller.dart';
 import '../features/questions/presentation/question_session_screen.dart';
@@ -42,6 +43,9 @@ final appRouter = GoRouter(
     ),
     GoRoute(
         path: '/admin/import', builder: (_, __) => const AdminImportScreen()),
+    GoRoute(
+        path: '/admin/json-import',
+        builder: (_, __) => const JsonZipImportScreen()),
     GoRoute(path: '/bookmarks', builder: (_, __) => const BookmarksScreen()),
     GoRoute(path: '/search', builder: (_, __) => const SearchScreen()),
     GoRoute(

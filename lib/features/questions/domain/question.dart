@@ -14,6 +14,12 @@ class QuestionOption {
   final String? imagePath;
 }
 
+class QuestionTable {
+  const QuestionTable({required this.rawJson, required this.markdown});
+  final String rawJson;
+  final String markdown;
+}
+
 class QuestionDetail {
   const QuestionDetail({
     required this.id,
@@ -21,6 +27,8 @@ class QuestionDetail {
     required this.stem,
     required this.options,
     required this.difficulty,
+    this.tables = const [],
+    this.solutionImagePaths = const [],
     this.explanation,
     this.reference,
     this.imagePath,
@@ -31,6 +39,8 @@ class QuestionDetail {
   final String stem;
   final List<QuestionOption> options;
   final int difficulty;
+  final List<QuestionTable> tables;
+  final List<String> solutionImagePaths;
   final String? explanation;
   final String? reference;
   final String? imagePath;
