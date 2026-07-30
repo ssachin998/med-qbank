@@ -1,3 +1,4 @@
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:path/path.dart' as p;
@@ -8,19 +9,27 @@ import 'package:sqflite/sqflite.dart';
 /// phases; keeping schema/migrations here makes upgrades explicit and testable.
 class AppDatabase {
   static const _name = 'med_qbank.db';
-  static const _version = 5;
+  static const _version = 7;
   Database? _database;
 
   Future<void> initialize() async {
     if (_database != null) return;
     final Directory directory = await getApplicationDocumentsDirectory();
-    _database = await openDatabase(
-      p.join(directory.path, _name),
-      version: _version,
-      onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
-      onCreate: _createSchema,
-      onUpgrade: _migrate,
-    );
+    try {
+      _database = await openDatabase(
+        p.join(directory.path, _name),
+        version: _version,
+        onConfigure: (db) async => db.execute('PRAGMA foreign_keys = ON'),
+        onCreate: _createSchema,
+        onUpgrade: _migrate,
+      );
+      await _verifySchema(_database!);
+    } catch (error, stackTrace) {
+      developer.log('SQLite initialization failed',
+          name: 'MedQBank.Database', error: error, stackTrace: stackTrace);
+      _database = null;
+      rethrow;
+    }
   }
 
   Database get db {
@@ -34,6 +43,42 @@ class AppDatabase {
   Future<void> close() async {
     await _database?.close();
     _database = null;
+  }
+
+  Future<void> _verifySchema(Database database) async {
+    const requiredTables = {
+      'subjects',
+      'modules',
+      'topics',
+      'questions',
+      'question_options',
+      'attempts',
+      'bookmarks',
+      'bookmark_folders',
+      'question_flags',
+      'revision_items',
+      'test_sessions',
+      'imported_documents',
+      'import_jobs',
+      'import_drafts',
+      'question_search',
+      'question_media',
+      'question_tables',
+    };
+    final rows = await database.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type IN ('table', 'virtual table')");
+    final found = rows.map((row) => row['name'] as String).toSet();
+    final missing = requiredTables.difference(found);
+    if (missing.isNotEmpty) {
+      throw StateError('Database schema is missing: ${missing.join(', ')}');
+    }
+    final foreignKeyErrors =
+        await database.rawQuery('PRAGMA foreign_key_check');
+    if (foreignKeyErrors.isNotEmpty) {
+      developer.log(
+          'SQLite foreign-key check returned ${foreignKeyErrors.length} row(s)',
+          name: 'MedQBank.Database');
+    }
   }
 
   /// Removes learning progress but preserves the owner's imported content.
@@ -115,6 +160,7 @@ class AppDatabase {
     }
     _addSearchSchema(batch);
     _addImporterSchema(batch);
+    _addJsonImportSchema(batch);
     await batch.commit(noResult: true);
     await _seedSystemFolders(db);
   }
@@ -176,13 +222,28 @@ class AppDatabase {
       id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES import_jobs(id) ON DELETE CASCADE,
       ordinal INTEGER NOT NULL, module_name TEXT, topic_name TEXT, stem TEXT NOT NULL,
       options_json TEXT NOT NULL, correct_key TEXT, explanation TEXT, reference_text TEXT,
-      confidence REAL NOT NULL DEFAULT 0, include_in_import INTEGER NOT NULL DEFAULT 1,
-      UNIQUE(job_id, ordinal)
+      confidence REAL NOT NULL DEFAULT 0, include_in_import INTEGER NOT NULL DEFAULT 1
     )''');
     batch.execute(
         'CREATE INDEX idx_import_drafts_job ON import_drafts(job_id, ordinal)');
     batch.execute(
         'CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
+  }
+
+  void _addJsonImportSchema(Batch batch) {
+    batch.execute('''CREATE TABLE question_media (
+      id TEXT PRIMARY KEY, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      role TEXT NOT NULL, local_path TEXT NOT NULL, source_path TEXT NOT NULL,
+      sort_order INTEGER NOT NULL DEFAULT 0
+    )''');
+    batch.execute('''CREATE TABLE question_tables (
+      id TEXT PRIMARY KEY, question_id TEXT NOT NULL REFERENCES questions(id) ON DELETE CASCADE,
+      table_json TEXT NOT NULL, sort_order INTEGER NOT NULL DEFAULT 0
+    )''');
+    batch.execute(
+        'CREATE INDEX idx_question_media_question ON question_media(question_id, sort_order)');
+    batch.execute(
+        'CREATE INDEX idx_question_tables_question ON question_tables(question_id, sort_order)');
   }
 
   Future<void> _migrate(Database db, int from, int to) async {
@@ -209,5 +270,37 @@ class AppDatabase {
           'CREATE INDEX idx_import_jobs_document ON import_jobs(document_id)');
       await batch.commit(noResult: true);
     }
+    if (from < 6) {
+      await _migrateImportDraftOrdinals(db);
+    }
+    if (from < 7) {
+      final batch = db.batch();
+      _addJsonImportSchema(batch);
+      await batch.commit(noResult: true);
+    }
+  }
+
+  /// Question numbers commonly restart at 1 for every chapter. The original
+  /// UNIQUE(job_id, ordinal) constraint therefore rejected valid multi-chapter
+  /// PDFs during staging with SQLite constraint errors.
+  Future<void> _migrateImportDraftOrdinals(Database db) async {
+    await db.transaction((txn) async {
+      await txn.execute('ALTER TABLE import_drafts RENAME TO import_drafts_v5');
+      await txn.execute('''CREATE TABLE import_drafts (
+        id TEXT PRIMARY KEY, job_id TEXT NOT NULL REFERENCES import_jobs(id) ON DELETE CASCADE,
+        ordinal INTEGER NOT NULL, module_name TEXT, topic_name TEXT, stem TEXT NOT NULL,
+        options_json TEXT NOT NULL, correct_key TEXT, explanation TEXT, reference_text TEXT,
+        confidence REAL NOT NULL DEFAULT 0, include_in_import INTEGER NOT NULL DEFAULT 1
+      )''');
+      await txn.execute('''INSERT INTO import_drafts(
+        id, job_id, ordinal, module_name, topic_name, stem, options_json,
+        correct_key, explanation, reference_text, confidence, include_in_import
+      ) SELECT id, job_id, ordinal, module_name, topic_name, stem, options_json,
+        correct_key, explanation, reference_text, confidence, include_in_import
+        FROM import_drafts_v5''');
+      await txn.execute('DROP TABLE import_drafts_v5');
+      await txn.execute(
+          'CREATE INDEX idx_import_drafts_job ON import_drafts(job_id, ordinal)');
+    });
   }
 }

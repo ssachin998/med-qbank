@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
@@ -41,6 +43,7 @@ class QuestionRepository {
       List<Map<String, Object?>> questionRows) async {
     if (questionRows.isEmpty) return const [];
     final optionsByQuestion = <String, List<QuestionOption>>{};
+    final tablesByQuestion = <String, List<QuestionTable>>{};
     final ids = questionRows.map((row) => row['id']! as String).toList();
     for (final chunk in _chunks(ids, 900)) {
       final placeholders = List.filled(chunk.length, '?').join(',');
@@ -57,6 +60,20 @@ class QuestionRepository {
             imagePath: option['image_path'] as String?,
             isCorrect: (option['is_correct']! as int) == 1));
       }
+      final tableRows = await _database.db.query('question_tables',
+          where: 'question_id IN ($placeholders)',
+          whereArgs: chunk,
+          orderBy: 'question_id, sort_order');
+      for (final table in tableRows) {
+        final rawJson = table['table_json']! as String;
+        final decoded = jsonDecode(rawJson);
+        final markdown = decoded is Map
+            ? (decoded['markdown'] as String? ?? rawJson)
+            : rawJson;
+        final questionId = table['question_id']! as String;
+        (tablesByQuestion[questionId] ??= [])
+            .add(QuestionTable(rawJson: rawJson, markdown: markdown));
+      }
     }
     return questionRows
         .map((row) => QuestionDetail(
@@ -67,6 +84,7 @@ class QuestionRepository {
             reference: row['reference_text'] as String?,
             imagePath: row['image_path'] as String?,
             difficulty: row['difficulty']! as int,
+            tables: tablesByQuestion[row['id']! as String] ?? const [],
             options: optionsByQuestion[row['id']! as String] ?? const []))
         .toList(growable: false);
   }

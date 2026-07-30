@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:syncfusion_flutter_pdf/pdf.dart';
 
@@ -7,8 +8,6 @@ abstract class OcrGateway {
   Future<String> recognizePdf(String path);
 }
 
-/// Android host contract for scanned PDFs. The host implementation should render
-/// each page with PdfRenderer and feed images to an on-device OCR engine.
 class NativeOcrGateway implements OcrGateway {
   static const _channel = MethodChannel('com.medqbank/importer');
   @override
@@ -26,6 +25,9 @@ class OcrUnavailableException implements Exception {
   const OcrUnavailableException();
 }
 
+/// Uses the PDF text layer only when its Unicode mapping is healthy. Some PDFs
+/// display English glyphs visually but expose private/control-code glyph IDs;
+/// those must be rendered and read by on-device OCR instead of UTF-8-decoded.
 class PdfExtractionGateway {
   PdfExtractionGateway({OcrGateway? ocr}) : _ocr = ocr ?? NativeOcrGateway();
   final OcrGateway _ocr;
@@ -33,23 +35,47 @@ class PdfExtractionGateway {
   Future<PdfTextPayload> extract(String path) async {
     final bytes = await File(path).readAsBytes();
     final document = PdfDocument(inputBytes: bytes);
+    String text = '';
     try {
-      // Layout extraction preserves line boundaries around question headers,
-      // options, answer keys, and solution blocks. The default reading-order
-      // mode can concatenate `Question` and its number on Android PDFs.
-      final text = PdfTextExtractor(document).extractText(layoutText: true);
-      // A real text layer normally has far more than just page headers.
-      if (_meaningfulCharacters(text) >= 80) {
-        return PdfTextPayload(text: text, usedOcr: false);
+      final extractor = PdfTextExtractor(document);
+      try {
+        text = extractor.extractText(layoutText: true);
+      } catch (error, stackTrace) {
+        debugPrint('PDF layout extraction failed: $error\n$stackTrace');
+      }
+      if (!_isUsableText(text)) {
+        try {
+          text = extractor.extractText();
+        } catch (error, stackTrace) {
+          debugPrint(
+              'PDF reading-order extraction failed: $error\n$stackTrace');
+        }
       }
     } finally {
       document.dispose();
     }
+    if (_isUsableText(text)) return PdfTextPayload(text: text, usedOcr: false);
+
+    debugPrint(
+        'PDF text layer is missing or has an invalid Unicode map; using on-device OCR.');
     final ocrText = await _ocr.recognizePdf(path);
     if (_meaningfulCharacters(ocrText) < 20) {
       throw const FormatException('No readable text was found in this PDF.');
     }
     return PdfTextPayload(text: ocrText, usedOcr: true);
+  }
+
+  bool _isUsableText(String value) {
+    final meaningful = _meaningfulCharacters(value);
+    if (meaningful < 80) return false;
+    final corrupted = value.runes
+        .where((rune) =>
+            rune == 0xfffd ||
+            (rune < 32 && rune != 9 && rune != 10 && rune != 13))
+        .length;
+    // PDF font CMaps that return control glyph IDs cannot be repaired by
+    // decoding bytes differently; reject them before staging any question.
+    return corrupted / value.runes.length <= 0.005;
   }
 
   int _meaningfulCharacters(String value) =>
