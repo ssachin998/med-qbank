@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -82,6 +84,12 @@ class QuestionSessionScreen extends ConsumerWidget {
                   Text(question.stem,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                           fontWeight: FontWeight.w700, height: 1.35)),
+                  if (question.imagePath?.isNotEmpty ?? false) ...[
+                    const SizedBox(height: 16),
+                    _LocalImage(
+                        path: question.imagePath!,
+                        semanticLabel: 'Question image'),
+                  ],
                   const SizedBox(height: 24),
                   for (final option in question.options)
                     _OptionTile(
@@ -202,9 +210,38 @@ class _OptionTile extends StatelessWidget {
                       foregroundColor: Colors.white,
                       child: Text(option.key)),
                   const SizedBox(width: 12),
-                  Expanded(child: Text(option.text))
+                  Expanded(
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                        Text(option.text),
+                        if (option.imagePath?.isNotEmpty ?? false) ...[
+                          const SizedBox(height: 10),
+                          _LocalImage(
+                              path: option.imagePath!,
+                              semanticLabel: 'Option ${option.key} image'),
+                        ]
+                      ]))
                 ]))));
   }
+}
+
+class _LocalImage extends StatelessWidget {
+  const _LocalImage({required this.path, required this.semanticLabel});
+  final String path;
+  final String semanticLabel;
+  @override
+  Widget build(BuildContext context) => Semantics(
+      image: true,
+      label: semanticLabel,
+      child: ClipRRect(
+          borderRadius: BorderRadius.circular(12),
+          child: Image.file(File(path),
+              fit: BoxFit.contain,
+              errorBuilder: (_, __, ___) => Container(
+                  padding: const EdgeInsets.all(12),
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  child: const Text('Image file is unavailable.')))));
 }
 
 class _Explanation extends StatelessWidget {
